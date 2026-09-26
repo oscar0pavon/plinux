@@ -2,7 +2,8 @@
 
 A small init (PID 1) for plinux.
 
-Mounts the filesystems, brings up the network, starts a getty on each console,
+Mounts the filesystems, sets the hostname from `/etc/hostname`, brings up the
+network, starts a getty on each console,
 then reaps orphans for the rest of the system's life.
 
 Threads are used only where they pay for themselves. `fork` + `exec` is already

@@ -1,6 +1,8 @@
 #include "programs.h"
 #include <stdio.h>
 #include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
 
 /* Seconds between the fallback reaps that catch anything SIGCHLD missed */
 #define TIMEO 30
@@ -108,6 +110,44 @@ static void loopback_setup(void){
   }
 
   close(socket_handle);
+}
+
+/* The kernel calls a machine "(none)" until something names it, and nothing
+   else on this system does. Whatever then puts the hostname in front of a peer
+   or a shell misbehaves: Gmail answers a HELO of "(none)" with 501 and hangs
+   up, and neomutt names its temp file "neomutt-(none)-..." which the shell it
+   is handed to cannot parse.
+
+   /etc/hostname is on the root filesystem, which the kernel mounted before
+   pinit started, so this needs no mount to have finished. */
+static void hostname_setup(void){
+  char name[HOST_NAME_MAX + 1];
+  int file = open("/etc/hostname", O_RDONLY | O_CLOEXEC);
+  ssize_t length;
+
+  if(file < 0){
+    report_error("open", "/etc/hostname", errno);
+    return;
+  }
+
+  length = read(file, name, HOST_NAME_MAX);
+  close(file);
+
+  if(length < 0){
+    report_error("read", "/etc/hostname", errno);
+    return;
+  }
+
+  name[length] = '\0';
+  name[strcspn(name, " \t\r\n")] = '\0';
+
+  if(name[0] == '\0'){
+    report_error("no name in", "/etc/hostname", EINVAL);
+    return;
+  }
+
+  if(sethostname(name, strlen(name)) != 0)
+    report_error("sethostname", name, errno);
 }
 
 /* The block devices and swap live in /etc/fstab, and mount(8) already knows
@@ -345,6 +385,8 @@ static void initialize(void){
   storage_setup();
 
   loopback_setup();
+
+  hostname_setup();
 
   /* Before the gettys, so the daemons are on their way up while the login
      prompts appear rather than waiting on somebody logging in. That was the
