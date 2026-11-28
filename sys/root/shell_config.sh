@@ -93,7 +93,7 @@ export JAVA_HOME
 
 export QT_PLUGIN_PATH=/opt/qt6/plugins
 
-#export QT_QPA_PLATFORM_PLUGIN_PATH=$QT6DIR/plugins/platforms
+export QT_QPA_PLATFORM_PLUGIN_PATH=$QT6DIR/plugins/platforms
 
 export GODOT_SILENCE_ROOT_WARNING=1
 
