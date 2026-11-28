@@ -60,16 +60,22 @@ static char *const dbus_setup[]      = {"dbus-uuidgen",
 static char *const dbus_command[]    = {"dbus-daemon", "--system", "--nofork",
                                         "--nopidfile", "--nosyslog", NULL};
 
-/* iwd, which set_ip used to exec. It needs the system bus, so it is last;
-   ordering here is the whole of the dependency handling, and it is enough
-   because there are four of them. */
+/* iwd, which set_ip used to exec. It and bluetoothd need the system bus, so
+   they come after it; ordering here is the whole of the dependency handling,
+   and it is enough because there are five of them. */
 static char *const iwd_command[]     = {"/usr/libexec/iwd", NULL};
+
+/* -n keeps it in the foreground, and a bluetoothd that has not detached also
+   copies its syslog messages to stderr, which is what lands in the log. */
+static char *const bluetoothd_command[] = {"/usr/libexec/bluetooth/bluetoothd",
+                                           "-n", NULL};
 
 static const struct daemon daemon_table[] = {
   {"udevd", NULL,        NULL,       udevd_command},
   {"seatd", NULL,        NULL,       seatd_command},
   {"dbus",  "/run/dbus", dbus_setup, dbus_command},
   {"iwd",   NULL,        NULL,       iwd_command},
+  {"bluetooth", NULL,    NULL,       bluetoothd_command},
 };
 
 #define DAEMON_COUNT ((int)(sizeof(daemon_table) / sizeof(daemon_table[0])))
