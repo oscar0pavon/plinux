@@ -1,8 +1,5 @@
 #!/bin/sh
 	
-# .bash_profile already sets and creates this when init_os is started from a
-# tty1 login. Repeated here so running init_os by hand works too; both are
-# idempotent and agree on the value.
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/tmp/00-runtime-dir}
 
 if command -v mkdir > /dev/null; then
@@ -11,58 +8,13 @@ fi
 
 pdevices
 
-# seatd, the system bus and iwd are not started here any more: pdaemon runs
-# all three, and pinit runs pdaemon. What is left in this file is the part
-# that is genuinely per-login -- the runtime directory and the compositor --
-# which is what a profile script is for.
-#
-# Each of those three had grown its own "is one already running?" guard,
-# because this script runs again every time the tty1 shell comes back. The
-# guards are gone with the daemons: nothing starts them twice now, so nothing
-# has to check.
+for irq_thread in $(pgrep 'irq/.*xhci'); do
+	chrt -f -p 90 "${irq_thread}"
+done
 
-# The filesystems belong to pinit, which runs "mount -a -F" over /etc/fstab.
-# This used to run "mount -a" and "swapon -a" again, kept for machines still
-# booting the older pinit, on the reasoning that mount skips anything already
-# mounted so it cost nothing. It cost something.
-#
-# pinit does that work in a forked child and returns immediately, so the disks
-# mount while the rest of the boot carries on. On a machine this fast the tty1
-# login wins that race: mount here read a mount table the background child had
-# not finished writing, saw the filesystems as absent, and mounted every one of
-# them a second time, stacked on the first. /boot, /data, /data2, /data3 and
-# /data4 were each mounted twice.
-#
-# It is the same superblock underneath, so nothing was corrupted -- but df and
-# findmnt lie, and every unmount at shutdown has to happen twice.
+server &
 
-#server &
+#multi &
 
-# sway's output went to tty1, which is the one place it cannot be read: sway
-# takes over that display a fraction of a second later, and if it fails
-# instead, the errors scroll past behind the login prompt. That is why "sway
-# does not start" looked like sway saying nothing at all -- it had been
-# printing "Failed to create renderer" the whole time.
-#
-# So the same treatment udevd and iwd already get: one file, one generation
-# kept, because the boot whose log matters is usually the one that made you
-# reboot. /var/log is on the root filesystem, not the tmpfs, so it survives.
-#
-# Not silent, though. The exit status still gets a line on the console, since
-# a compositor that quits and leaves you at a shell prompt should say why
-# rather than leave you to find the file.
-#
-# The image is a console system until the sway chain is built. Falling
-# through to the login shell is the useful outcome there; dbus-run-session
-# exiting with "failed to exec 'sway'" is not.
-#SHELL=/usr/bin/zsh dbus-run-session sway
-# The guard is on "one is running right now", not on "one has ever run", so
-# it does not stop sway being started again after it exits -- that is the
-# normal way back into the compositor from the tty1 shell. What it stops is
-# the second copy that a hand-run init_os used to start while the first was
-# up, which cannot work: the seat is VT-bound and already has an active
-# client, so the new sway dies with "Device or resource busy" and takes the
-# useful contents of sway.log with it on the way past.
-#
-
+wait_amdgpu
 start_sway

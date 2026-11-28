@@ -1,0 +1,21 @@
+#!/bin/sh
+
+timeout_tenths=${1:-100}
+
+amdgpu_bound() {
+	for driver in /sys/class/drm/card[0-9]*/device/driver; do
+		[ "$(basename "$(readlink "${driver}")")" = amdgpu ] && return 0
+	done
+	return 1
+}
+
+while ! amdgpu_bound; do
+	if [ "${timeout_tenths}" -le 0 ]; then
+		echo "wait_amdgpu: amdgpu did not bind a card" >&2
+		exit 1
+	fi
+	timeout_tenths=$((timeout_tenths - 1))
+	sleep 0.1
+done
+
+udevadm settle --timeout=5
