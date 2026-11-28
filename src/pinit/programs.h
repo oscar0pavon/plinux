@@ -10,6 +10,8 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/mount.h>
+#include <sys/resource.h>
+#include <stdlib.h>
 #include <sys/reboot.h>
 
 /* loopback, configured with SIOCSIF* rather than by running ip(8) */
@@ -102,14 +104,15 @@ static char * const swapoff_all_command[] = {"/sbin/swapoff", "-a", NULL};
    console and matches console=ttyS0 in the kernel parameters. */
 static char * const getty_tty1[]  = {"/bin/pgetty", "tty1",  NULL};
 static char * const getty_tty2[]  = {"/bin/pgetty", "tty2",  NULL};
+static char * const getty_tty3[]  = {"/bin/pgetty", "tty3",  NULL};
 static char * const getty_ttyS0[] = {"/bin/pgetty", "ttyS0", NULL};
 
 /* A getty exits every time a session ends -- including when sway quits, since
    .bash_profile starts it from the tty1 login shell -- and until one is
    started again that terminal is gone for the rest of the boot. Keeping the
    list here lets main.c match a dead child against the getty it was. */
-static char * const * const getty_table[] = {getty_tty1, getty_tty2,
-                                             getty_ttyS0};
+static char *const *const getty_table[] = {getty_tty1, getty_tty2,
+                                           getty_tty3, getty_ttyS0};
 
 #define GETTY_COUNT (sizeof(getty_table) / sizeof(getty_table[0]))
 

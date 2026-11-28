@@ -350,6 +350,38 @@ static void shutdown_filesystems(void){
   sync();
 }
 
+/* The kernel starts init at 1024 soft / 4096 hard and everything inherits
+   that ceiling. Wine spends a descriptor per synchronization object, so a
+   game exhausts it part-way through loading and its waits start failing;
+   raising it once here saves every program having to do it. fs.nr_open is
+   the most the kernel will hand out. */
+static void descriptor_limit_setup(void){
+  unsigned long maximum = 1048576;
+  struct rlimit limit;
+  char buffer[32];
+  int file = open("/proc/sys/fs/nr_open", O_RDONLY);
+
+  if(file >= 0){
+    ssize_t length = read(file, buffer, sizeof(buffer) - 1);
+
+    if(length > 0){
+      buffer[length] = 0;
+      maximum = strtoul(buffer, NULL, 10);
+    }
+
+    close(file);
+  }
+
+  if(maximum == 0)
+    maximum = 1048576;
+
+  limit.rlim_cur = maximum;
+  limit.rlim_max = maximum;
+
+  if(setrlimit(RLIMIT_NOFILE, &limit) < 0)
+    report_error("setrlimit", "RLIMIT_NOFILE", errno);
+}
+
 static void initialize(void){
 
   /* These stay compiled in. They are the same on every machine, they have an
@@ -381,6 +413,8 @@ static void initialize(void){
   symlink("/proc/self/fd/1","/dev/stdout");
   symlink("/proc/self/fd/2","/dev/stderr");
   symlink("/proc/self/fd","/dev/fd");
+
+  descriptor_limit_setup();
 
   storage_setup();
 
